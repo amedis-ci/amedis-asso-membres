@@ -52,6 +52,13 @@
 
   // ---------------------------------------------------------------- reçus et encaissements
   const numeroRecu = (s, n) => `${s.params.exercice}-${String(n).padStart(4, '0')}`;
+  /** Un téléphone relié à l'ordinateur a sa propre série (2026-T1-0001) : jamais deux reçus avec le même numéro */
+  function numeroSuivant(s) {
+    if (!api.serie) return numeroRecu(s, s.params.prochainRecu++);
+    const pre = `${s.params.exercice}-${api.serie}-`; let max = 0;
+    s.recus.forEach(r => { if (String(r.num).startsWith(pre)) max = Math.max(max, parseInt(String(r.num).slice(pre.length), 10) || 0); });
+    return pre + String(max + 1).padStart(4, '0');
+  }
   /** Sommes déjà couvertes par un reçu, par cellule : { 'kid|mid|j': montant } */
   function couvertures(s) {
     const c = {};
@@ -74,7 +81,7 @@
     lignes = (lignes || []).filter(l => Number(l.montant) > 0);
     if (!lignes.length) throw new Error('Aucun montant à inscrire sur le reçu.');
     const r = {
-      id: id('r'), num: numeroRecu(s, s.params.prochainRecu++), date: date || new Date().toISOString().slice(0, 10), le: new Date().toISOString(),
+      id: id('r'), num: numeroSuivant(s), date: date || new Date().toISOString().slice(0, 10), le: new Date().toISOString(),
       membreId, ident: m.ident, nom: A.nomComplet(m), mode: mode || caisseDefaut(s), par: par || '',
       lignes: lignes.map(l => { const k = s.cotisations.find(x => x.id === l.kid); return { kid: l.kid, j: Number(l.j), nom: k ? k.nom : '', periode: k ? k.colonnes[l.j] : '', montant: arrondi(l.montant) }; })
     };
@@ -140,9 +147,11 @@
     return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
   }
   const sceauEntree = (prec, x) => sha256([prec || '', x.le, x.par, x.quoi, x.detail].join('␟')).slice(0, 20);
-  function journaliser(s, par, quoi, detail) {
+  function journaliser(s, par, quoi, detail) { sceller(s, { le: new Date().toISOString(), par: par || '', quoi, detail: detail || '' }); }
+  /** Ajoute une opération au journal en la chaînant à la précédente */
+  function sceller(s, e) {
     const prec = s.journal.length ? s.journal[s.journal.length - 1].h || '' : s.journalBase || '';
-    const x = { le: new Date().toISOString(), par: par || '', quoi, detail: detail || '' };
+    const x = { le: e.le, par: e.par, quoi: e.quoi, detail: e.detail };
     x.h = sceauEntree(prec, x);
     s.journal.push(x);
     if (s.journal.length > 6000) { const ret = s.journal.splice(0, s.journal.length - 6000); s.journalBase = ret[ret.length - 1].h || ''; }
@@ -248,7 +257,7 @@
   }
 
   const api = { MODES, STATUTS, TYPES_EVT, normaliser, modeCellule, caisseDefaut, soldesCaisses, ajouterTransfert, couvertures, sansRecu, creerRecu, encaisser, annulerRecu, proposition,
-    journaliser, verifierJournal, sha256, ajouterReunion, amendesParMembre, majAmendes, statsPresence, creerEvenement, remettreAide, resumeEvenement, comparaisonBudget, resumeExercice, preparerExerciceSuivant };
+    serie: '', journaliser, sceller, verifierJournal, sha256, ajouterReunion, amendesParMembre, majAmendes, statsPresence, creerEvenement, remettreAide, resumeEvenement, comparaisonBudget, resumeExercice, preparerExerciceSuivant };
   root.Gestion = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

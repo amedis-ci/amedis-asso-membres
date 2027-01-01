@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -13,6 +14,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.webkit.ConsoleMessage;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -40,6 +42,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private Natif natif;
     private boolean pret;
+    private static final int REQ_CAMERA = 61;
+    private PermissionRequest demandeCamera;
     private final List<WebView> gardees = new ArrayList<>();
     private static final Map<String, String> TYPES = new HashMap<>();
 
@@ -73,6 +77,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
         s.setTextZoom(100);
+        s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
@@ -116,6 +121,20 @@ public class MainActivity extends Activity {
             public boolean onConsoleMessage(ConsoleMessage m) {
                 if (BuildConfig.DEBUG) Log.d("AMEDIS", m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
                 return true;
+            }
+
+            /** L'appareil photo lit les QR codes de l'ordinateur ; rien d'autre n'est accordé aux écrans. */
+            @Override
+            public void onPermissionRequest(PermissionRequest q) {
+                runOnUiThread(() -> {
+                    String[] r = q.getResources();
+                    boolean video = HOTE.equals(q.getOrigin().getHost()) && r.length == 1 && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r[0]);
+                    if (!video) { q.deny(); return; }
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) { q.grant(r); return; }
+                    if (demandeCamera != null) demandeCamera.deny();
+                    demandeCamera = q;
+                    requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQ_CAMERA);
+                });
             }
         });
         setContentView(web);
@@ -170,6 +189,15 @@ public class MainActivity extends Activity {
         natif.resultat(req, code, data);
     }
 
+    @Override
+    public void onRequestPermissionsResult(int req, String[] p, int[] r) {
+        super.onRequestPermissionsResult(req, p, r);
+        if (req != REQ_CAMERA || demandeCamera == null) return;
+        PermissionRequest q = demandeCamera;
+        demandeCamera = null;
+        if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) q.grant(q.getResources()); else q.deny();
+    }
+
     // ------------------------------------------------------------------ retour arrière : fenêtre ouverte, puis tableau de bord, puis quitter (après enregistrement)
     @Override
     public void onBackPressed() {
@@ -194,6 +222,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         for (WebView w : gardees) w.destroy();
         gardees.clear();
+        natif.liaisonArreter();
         if (web != null) web.destroy();
         super.onDestroy();
     }

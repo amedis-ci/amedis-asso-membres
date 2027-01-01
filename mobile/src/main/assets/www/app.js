@@ -148,7 +148,7 @@
     try {
       await A.enregistrer({ chemin: S.chemin, donnees: S.session, sauvegardeForcee: !!forcer });
       etatEnreg('Enregistré à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
-      publicationAuto(); sauvegardeAuto();
+      publicationAuto(); sauvegardeAuto(); Telephone.apresEnregistrement();
     } catch (e) {
       etatEnreg("Erreur d'enregistrement", 'erreur');
       toast('Enregistrement impossible : ' + nettoyerErreur(e), 'err');
@@ -516,7 +516,7 @@
   }
 
   // ------------------------------------------------------------ navigation
-  const TITRES = { tableau: 'Tableau de bord', membres: 'Membres', cotisations: 'Cotisations', depenses: 'Dépenses', dons: 'Dons', bilan: 'Bilan financier', documents: 'Documents', parametres: 'Paramètres', caisses: 'Caisses — où est l\'argent', reunions: 'Réunions et présences', solidarite: 'Solidarité', qr: 'Codes QR — consultation des membres', demarches: 'Démarches des membres', messagerie: 'Messagerie du bureau' };
+  const TITRES = { tableau: 'Tableau de bord', membres: 'Membres', cotisations: 'Cotisations', depenses: 'Dépenses', dons: 'Dons', bilan: 'Bilan financier', documents: 'Documents', parametres: 'Paramètres', caisses: 'Caisses — où est l\'argent', reunions: 'Réunions et présences', solidarite: 'Solidarité', qr: 'Codes QR — consultation des membres', demarches: 'Démarches des membres', messagerie: 'Messagerie du bureau', telephone: Telephone.titre };
   function sousTitre() { const p = P(); return `${p.nom}${p.sigle ? ' (' + p.sigle + ')' : ''} · exercice ${p.exercice}${p.siege ? ' · ' + p.siege : ''}`; }
   function allerA(vue, opts) {
     if (opts && opts.genre !== undefined) S.genre = opts.genre;
@@ -529,7 +529,7 @@
     $('#titre-vue').textContent = TITRES[vue] + (S.genre && VUES_GENRE.includes(vue) ? ' — ' + M.GENRES[S.genre] : '');
     $('#sous-titre').textContent = sousTitre();
     $('#entete-actions').innerHTML = '';
-    ({ tableau: vueTableau, membres: vueMembres, cotisations: vueCotisations, depenses: () => vueOperations('depenses'), dons: () => vueOperations('dons'), bilan: vueBilan, qr: vueQR, demarches: vueDemarches, messagerie: vueMessagerie, caisses: vueCaisses, reunions: vueReunions, solidarite: vueSolidarite, documents: vueDocuments, parametres: vueParametres })[vue](opts || {});
+    ({ tableau: vueTableau, membres: vueMembres, cotisations: vueCotisations, depenses: () => vueOperations('depenses'), dons: () => vueOperations('dons'), bilan: vueBilan, qr: vueQR, demarches: vueDemarches, messagerie: vueMessagerie, caisses: vueCaisses, reunions: vueReunions, solidarite: vueSolidarite, documents: vueDocuments, parametres: vueParametres, telephone: Telephone.vue })[vue](opts || {});
     if (lectureSeule()) $$('#vue .ecriture-champ').forEach(x => { x.disabled = true; });
     if (vue !== 'parametres') bandeauRole();
     alerteSansGenre();
@@ -587,7 +587,7 @@
   }
   // ---- opérations faites dans l'appli du trésorier : appliquées ici, l'ordinateur reste la référence
   const OPS = () => { S.session.opsAppli = S.session.opsAppli || []; return S.session.opsAppli; };
-  const peutAppliquerOps = () => S.session && PUB().url && PUB().codeOps && (!licenceActive() || estTresorier()) && !exerciceClos() && !(S.lic && S.lic.lectureSeule);
+  const peutAppliquerOps = () => S.session && !G.serie && PUB().url && PUB().codeOps && (!licenceActive() || estTresorier()) && !exerciceClos() && !(S.lic && S.lic.lectureSeule);
   function membreParIdent(x) { const v = norm(x); return membres().find(m => norm(m.ident) === v); }
   function appliquerOperation(o) {
     const d = o.donnees || {}, par = `${o.par} (appli)`, s = S.session;
@@ -2455,5 +2455,7 @@
   $('#btn-changer-session').onclick = async () => { await enregistrer(true); afficherAccueil(); };
   majUtilisateur();
   setInterval(() => { if (S.session) chargerLicence(); }, 10 * 60 * 1000);
+  Telephone.brancher({ S, A, M, G, $, $$, esc, toast, modale, confirmer, nettoyerErreur, parQui, enregistrer, allerA, ouvrir, creerExercice, nomExercice, estTresorier, actionsEntete,
+    accueilSiVisible: () => { if (!$('#ecran-accueil').classList.contains('masque')) afficherAccueil(); } }).catch(e => toast('Liaison avec le téléphone indisponible : ' + nettoyerErreur(e), 'err'));
   porteEntree();
 })();

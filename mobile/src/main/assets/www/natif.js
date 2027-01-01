@@ -552,6 +552,18 @@
     sauvegardeGoogle: ({ url, cle, nom, contenu }) => appelSite(url, { action: 'sauvegarder', cle, nom, contenu }),
     sauvegardeListe: ({ url, cle }) => appelSite(url, { action: 'sauvegardes', cle }),
     sauvegardeLire: ({ url, cle, nom }) => appelSite(url, { action: 'lireSauvegarde', cle, nom }),
+    // ---- liaison avec l'ordinateur (1.1.0)
+    synchroLire: (nom) => essai(() => F.lire('Config/synchro/' + String(nom).replace(/[^\w-]/g, '') + '.json') || ''),
+    synchroEcrire: ({ nom, texte }) => essai(() => { const p = 'Config/synchro/' + String(nom).replace(/[^\w-]/g, '') + '.json'; if (texte) F.ecrire(p, texte); else F.supprimer(p); return true; }),
+    lireExercice: (p) => essai(() => { const s = lireSession(p); delete s.sceau; return s; }),
+    liaisonConfig: () => essai(() => F.lireJSON('Config/synchro/appareils.json', {})),
+    liaisonEcrireConfig: (c) => essai(() => { F.ecrire('Config/synchro/appareils.json', JSON.stringify(c)); return true; }),
+    liaisonPoste: () => essai(() => sync('nomAppareil')),
+    liaisonDemarrer: (cle) => essai(() => sync('liaisonDemarrer', cle)),
+    liaisonArreter: () => N.liaisonArreter(),
+    liaisonLire: (id) => N.liaisonLire(id),
+    liaisonRepondre: (id, texte) => N.liaisonRepondre(id, texte),
+    garderEcran: (oui) => { N.garderEcran(!!oui); return ok(true); },
     surDemandeFermeture: (fn) => surFermeture.push(fn),
     surOuvrirFichier: (fn) => surFichier.push(fn)
   };

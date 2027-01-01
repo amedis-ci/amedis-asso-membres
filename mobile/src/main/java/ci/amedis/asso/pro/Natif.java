@@ -45,6 +45,9 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.zip.Deflater;
@@ -240,6 +243,68 @@ final class Natif {
         while (!d.finished()) o.write(tampon, 0, d.deflate(tampon));
         d.end();
         return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+    }
+
+    // ================================================================== liaison avec l'ordinateur (réseau local, 1.1.0)
+    private Serveur serveur;
+    private final Map<String, String> demandes = new ConcurrentHashMap<>();
+    private final Map<String, SynchronousQueue<String>> reponses = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger numero = new java.util.concurrent.atomic.AtomicInteger();
+
+    @JavascriptInterface
+    public synchronized String liaisonDemarrer(String cle) {
+        if (serveur != null) { serveur.arreter(); serveur = null; }
+        try {
+            Serveur s = new Serveur(cle, this::demander);
+            s.demarrer();
+            serveur = s;
+            return "1";
+        } catch (Exception e) {
+            return ERR + "La liaison avec l'ordinateur n'a pas pu démarrer. Fermez puis rouvrez l'application.";
+        }
+    }
+
+    @JavascriptInterface
+    public synchronized void liaisonArreter() { if (serveur != null) { serveur.arreter(); serveur = null; } }
+
+    /** Une demande de l'ordinateur est confiée aux écrans (JavaScript), qui répondent par liaisonRepondre. */
+    private String demander(String texte) throws Exception {
+        final String id = "l" + numero.incrementAndGet();
+        SynchronousQueue<String> file = new SynchronousQueue<>();
+        demandes.put(id, texte);
+        reponses.put(id, file);
+        try {
+            web.post(() -> web.evaluateJavascript("window.__liaisonDemande && window.__liaisonDemande('" + id + "')", null));
+            return file.poll(55, TimeUnit.SECONDS);
+        } finally {
+            demandes.remove(id);
+            reponses.remove(id);
+        }
+    }
+
+    @JavascriptInterface
+    public String liaisonLire(String id) { String t = demandes.remove(id); return t == null ? "" : t; }
+
+    @JavascriptInterface
+    public void liaisonRepondre(String id, String texte) {
+        SynchronousQueue<String> f = reponses.get(id);
+        if (f != null) try { f.offer(texte, 2, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+
+    @JavascriptInterface
+    public String nomAppareil() {
+        String m = Build.MODEL == null ? "Téléphone" : Build.MODEL, f = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER;
+        String n = m.toLowerCase(java.util.Locale.ROOT).startsWith(f.toLowerCase(java.util.Locale.ROOT)) ? m : f + " " + m;
+        return n.trim().isEmpty() ? "Téléphone" : n.trim().substring(0, 1).toUpperCase(java.util.Locale.ROOT) + n.trim().substring(1);
+    }
+
+    /** Écran allumé pendant la lecture ou l'affichage des QR codes. */
+    @JavascriptInterface
+    public void garderEcran(boolean oui) {
+        act.runOnUiThread(() -> {
+            if (oui) act.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else act.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
     }
 
     // ================================================================== petites actions
