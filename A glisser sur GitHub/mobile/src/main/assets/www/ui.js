@@ -7,6 +7,7 @@
 
   // ------------------------------------------------------------ icônes (traits 24 × 24)
   const T = {
+    telephone: '<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
     tableau: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     homme: '<circle cx="10" cy="14" r="5.5"/><path d="M14 10l6-6M15 4h5v5"/>',
     femme: '<circle cx="12" cy="9" r="5.5"/><path d="M12 14.5V22M8.5 18.5h7"/>',
@@ -45,7 +46,7 @@
   const icone = (n, cls) => `<svg class="ico ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[n] || ''}</svg>`;
 
   // ------------------------------------------------------------ menu : icônes et pastille glissante
-  const ICONES_NAV = { tableau: 'tableau', membres: 'membres', reunions: 'reunions', cotisations: 'cotisations', depenses: 'depenses', dons: 'dons', solidarite: 'solidarite', caisses: 'caisses', bilan: 'bilan', documents: 'documents', qr: 'qr', demarches: 'enveloppe', messagerie: 'bulle', parametres: 'parametres' };
+  const ICONES_NAV = { telephone: 'telephone', tableau: 'tableau', membres: 'membres', reunions: 'reunions', cotisations: 'cotisations', depenses: 'depenses', dons: 'dons', solidarite: 'solidarite', caisses: 'caisses', bilan: 'bilan', documents: 'documents', qr: 'qr', demarches: 'enveloppe', messagerie: 'bulle', parametres: 'parametres' };
   function iconesMenu(nav) {
     $$('a', nav).forEach(a => {
       const i = $('i', a); if (!i) return;

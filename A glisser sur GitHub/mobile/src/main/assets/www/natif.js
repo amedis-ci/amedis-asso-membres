@@ -450,7 +450,17 @@
       N.partagerUri(uris[affiche], 'application/octet-stream');
       return affiche;
     },
-    retirerRecent: (p) => essai(() => { const c = lireConfig(); c.recents = (c.recents || []).filter(x => x !== p); ecrireConfig(c); return true; }),
+    /** Sur le téléphone, « × » supprime l'exercice ; une copie est gardée dans la corbeille de l'appli */
+    retirerRecent: (p) => essai(() => {
+      const c = lireConfig(); c.recents = (c.recents || []).filter(x => x !== p); if (c.derniere === p) delete c.derniere; ecrireConfig(c);
+      if (/^Exercices\/[^/]+$/.test(p) && F.existe(p)) {
+        const t = F.lire(p);
+        if (t != null) F.ecrire('Corbeille/' + new Date().toISOString().slice(0, 10) + ' - ' + base(p), t);
+        F.supprimer(p);
+        const vieux = F.liste('Corbeille').map(x => x.nom).sort(); while (vieux.length > 20) F.supprimer('Corbeille/' + vieux.shift());
+      }
+      return true;
+    }),
     importerExcel: async () => {
       const f = await asynchrone('choisirFichier', { mimes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel.sheet.macroEnabled.12', 'text/csv', 'text/comma-separated-values', 'application/octet-stream'] });
       if (!f) return null;
@@ -542,6 +552,18 @@
     sauvegardeGoogle: ({ url, cle, nom, contenu }) => appelSite(url, { action: 'sauvegarder', cle, nom, contenu }),
     sauvegardeListe: ({ url, cle }) => appelSite(url, { action: 'sauvegardes', cle }),
     sauvegardeLire: ({ url, cle, nom }) => appelSite(url, { action: 'lireSauvegarde', cle, nom }),
+    // ---- liaison avec l'ordinateur (1.1.0)
+    synchroLire: (nom) => essai(() => F.lire('Config/synchro/' + String(nom).replace(/[^\w-]/g, '') + '.json') || ''),
+    synchroEcrire: ({ nom, texte }) => essai(() => { const p = 'Config/synchro/' + String(nom).replace(/[^\w-]/g, '') + '.json'; if (texte) F.ecrire(p, texte); else F.supprimer(p); return true; }),
+    lireExercice: (p) => essai(() => { const s = lireSession(p); delete s.sceau; return s; }),
+    liaisonConfig: () => essai(() => F.lireJSON('Config/synchro/appareils.json', {})),
+    liaisonEcrireConfig: (c) => essai(() => { F.ecrire('Config/synchro/appareils.json', JSON.stringify(c)); return true; }),
+    liaisonPoste: () => essai(() => sync('nomAppareil')),
+    liaisonDemarrer: (cle) => essai(() => sync('liaisonDemarrer', cle)),
+    liaisonArreter: () => N.liaisonArreter(),
+    liaisonLire: (id) => N.liaisonLire(id),
+    liaisonRepondre: (id, texte) => N.liaisonRepondre(id, texte),
+    garderEcran: (oui) => { N.garderEcran(!!oui); return ok(true); },
     surDemandeFermeture: (fn) => surFermeture.push(fn),
     surOuvrirFichier: (fn) => surFichier.push(fn)
   };
